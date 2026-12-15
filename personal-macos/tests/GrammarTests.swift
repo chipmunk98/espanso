@@ -22,6 +22,10 @@ struct GrammarTests {
         precondition(GrammarEdits.language(for: "я думаю что это работает", preference: "auto") == "ru")
         precondition(GrammarEdits.language(for: "hello привет", preference: "auto") == nil)
         precondition(GrammarEdits.language(for: "ok", preference: "auto") == nil)
-        print("11 portable grammar scenarios passed")
+        precondition(GrammarEdits.apply([match(0, 6, "Sydney")], to: "sydney") == "Sydney")
+        precondition(GrammarEdits.apply([match(0, 6, "Sydney")], to: "sydney", protectedWords: ["sydney"]) == "sydney")
+        precondition(GrammarEdits.apply([match(0, 6, "Sydney")], to: "SYDNEY") == "SYDNEY")
+        precondition(GrammarEdits.apply([match(1, 1, "")], to: "1,000") == "1,000")
+        print("15 portable grammar scenarios passed")
     }
 }

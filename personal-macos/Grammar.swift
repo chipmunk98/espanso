@@ -46,9 +46,15 @@ enum GrammarEdits {
         return normal(old) == normal(new)
     }
 
+    private static func initialCaseOnly(_ old: String, _ new: String) -> Bool {
+        !old.isEmpty && old.allSatisfy(\.isLetter) && old == old.lowercased()
+            && new.first?.isUppercase == true && new.lowercased() == old
+            && String(new.dropFirst()) == String(old.dropFirst())
+    }
+
     // LanguageTool offsets are interpreted as UTF-16; reject invalid ranges,
-    // ambiguous alternatives, overlapping edits and any change to words.
-    static func apply(_ matches: [GrammarMatch], to text: String) -> String {
+    // ambiguous alternatives, overlapping edits and word changes other than initial case.
+    static func apply(_ matches: [GrammarMatch], to text: String, protectedWords: Set<String> = []) -> String {
         guard matches.count <= 200 else { return text }
         let original = text as NSString
         var edits: [(NSRange, String)] = []
@@ -57,9 +63,23 @@ enum GrammarEdits {
                   m.offset <= original.length, m.length <= original.length - m.offset,
                   m.replacements.count == 1 else { continue }
             let range = NSRange(location: m.offset, length: m.length)
-            guard Range(range, in: text) != nil else { continue }
+            guard let indices = Range(range, in: text) else { continue }
             let new = m.replacements[0].value
-            guard new.utf16.count <= 200, commaOnly(original.substring(with: range), new) else { continue }
+            let old = original.substring(with: range)
+            guard new.utf16.count <= 200 else { continue }
+            if commaOnly(old, new) {
+                // Commas in numbers can change meaning rather than grammar.
+                let before: Character? = indices.lowerBound > text.startIndex
+                    ? text[text.index(before: indices.lowerBound)] : nil
+                let after: Character? = indices.upperBound < text.endIndex
+                    ? text[indices.upperBound] : nil
+                guard !old.contains(where: \.isNumber), !new.contains(where: \.isNumber),
+                      before?.isNumber != true, after?.isNumber != true else { continue }
+            } else {
+                // Known-name/sentence casing suggestions may change only the
+                // first letter; never override explicit dictionary spellings.
+                guard initialCaseOnly(old, new), !protectedWords.contains(old.lowercased()) else { continue }
+            }
             edits.append((range, new))
         }
         guard edits.count <= 20 else { return text }
@@ -99,7 +119,7 @@ final class LocalGrammar {
         ]
         session = URLSession(configuration: config, delegate: NoRedirect(), delegateQueue: nil)
     }
-    func check(_ text: String, preference: String, done: @escaping (String) -> Void) {
+    func check(_ text: String, preference: String, protectedWords: Set<String>, done: @escaping (String) -> Void) {
         guard let language = GrammarEdits.language(for: text, preference: preference),
               !text.contains("://"), !text.contains("@"), !text.contains("`"),
               text.utf8.count <= 16_384 else { done(text); return }
@@ -115,7 +135,7 @@ final class LocalGrammar {
                   (response as? HTTPURLResponse)?.statusCode == 200,
                   let decoded = try? JSONDecoder().decode(GrammarResponse.self, from: data),
                   decoded.warnings?.incompleteResults != true else { done(text); return }
-            done(GrammarEdits.apply(decoded.matches, to: text))
+            done(GrammarEdits.apply(decoded.matches, to: text, protectedWords: protectedWords))
         }.resume()
     }
 }

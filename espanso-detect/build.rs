@@ -72,6 +72,7 @@ fn cc_config() {
     cc::Build::new()
         .cpp(true)
         .include("src/mac/native.h")
+        .flag_if_supported("-std=c++14")
         .file("src/mac/native.mm")
         .compile("espansodetect");
     println!("cargo:rustc-link-lib=dylib=c++");

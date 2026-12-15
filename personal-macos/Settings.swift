@@ -74,7 +74,7 @@ enum SettingsEditor {
     static func edit(_ current: Preferences) -> Preferences? {
         let auto = checkbox("Correct automatically after a pause (experimental)", current.automatic)
         let basic = checkbox("Capitalisation and English contractions", current.basic)
-        let grammar = checkbox("Contextual commas via local LanguageTool (port 8081)", current.grammar)
+        let grammar = checkbox("Contextual commas and initial casing via local LanguageTool (port 8081)", current.grammar)
         let apps = field(current.appIds.joined(separator: ", "), placeholder: "com.microsoft.edgemac, com.microsoft.teams2")
         let profiles = field((current.appModes ?? [:]).sorted { $0.key < $1.key }
             .map { $0.key + "=" + $0.value.joined(separator: ",") }.joined(separator: "; "),

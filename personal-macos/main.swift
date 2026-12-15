@@ -176,7 +176,11 @@ final class PersonalApp: NSObject, NSApplicationDelegate {
                 }
             }
             if config.grammar {
-                self.grammar.check(basic, preference: config.language, done: finish)
+                let protected = Set(config.rules.flatMap { rule in
+                    (rule.trigger + " " + rule.replacement).split(whereSeparator: \.isWhitespace)
+                        .map { $0.lowercased() }
+                })
+                self.grammar.check(basic, preference: config.language, protectedWords: protected, done: finish)
             } else {
                 finish(basic)
             }
