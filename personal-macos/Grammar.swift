@@ -56,43 +56,48 @@ enum GrammarEdits {
     // ambiguous alternatives, overlapping edits and word changes other than initial case.
     static func apply(_ matches: [GrammarMatch], to text: String, protectedWords: Set<String> = []) -> String {
         guard matches.count <= 200 else { return text }
-        let original = text as NSString
-        var edits: [(NSRange, String)] = []
+        // Build UTF-16 offsets from actual Swift Character boundaries.
+        // Do not turn an arbitrary server offset into a String.Index:
+        // Darwin Foundation can expose indices inside a composed character.
+        let characters = Array(text)
+        var boundaries: [Int: Int] = [0: 0]
+        var offset = 0
+        for (index, character) in characters.enumerated() {
+            offset += String(character).utf16.count
+            boundaries[offset] = index + 1
+        }
+        var edits: [(Range<Int>, String)] = []
         for m in matches {
             guard m.offset >= 0, m.length >= 0,
-                  m.offset <= original.length, m.length <= original.length - m.offset,
-                  m.replacements.count == 1 else { continue }
-            let range = NSRange(location: m.offset, length: m.length)
-            guard let indices = Range(range, in: text) else { continue }
+                  m.offset <= offset, m.length <= offset - m.offset,
+                  m.replacements.count == 1,
+                  let start = boundaries[m.offset],
+                  let end = boundaries[m.offset + m.length] else { continue }
+            let range = start..<end
             let new = m.replacements[0].value
-            let old = original.substring(with: range)
+            let old = String(characters[range])
             guard new.utf16.count <= 200 else { continue }
             if commaOnly(old, new) {
                 // Commas in numbers can change meaning rather than grammar.
-                let before: Character? = indices.lowerBound > text.startIndex
-                    ? text[text.index(before: indices.lowerBound)] : nil
-                let after: Character? = indices.upperBound < text.endIndex
-                    ? text[indices.upperBound] : nil
+                let before: Character? = start > 0 ? characters[start - 1] : nil
+                let after: Character? = end < characters.count ? characters[end] : nil
                 guard !old.contains(where: \.isNumber), !new.contains(where: \.isNumber),
                       before?.isNumber != true, after?.isNumber != true else { continue }
             } else {
-                // Known-name/sentence casing suggestions may change only the
-                // first letter; never override explicit dictionary spellings.
                 guard initialCaseOnly(old, new), !protectedWords.contains(old.lowercased()) else { continue }
             }
             edits.append((range, new))
         }
         guard edits.count <= 20 else { return text }
-        edits.sort { $0.0.location > $1.0.location }
-        var boundary = original.length + 1
-        let output = NSMutableString(string: text)
+        edits.sort { $0.0.lowerBound > $1.0.lowerBound }
+        var boundary = characters.count + 1
+        var output = characters
         for (range, value) in edits {
-            // A shared starting offset or overlapping range is ambiguous.
-            guard range.location < boundary, range.location + range.length <= boundary else { return text }
-            output.replaceCharacters(in: range, with: value)
-            boundary = range.location
+            guard range.lowerBound < boundary, range.upperBound <= boundary else { return text }
+            output.replaceSubrange(range, with: value)
+            boundary = range.lowerBound
         }
-        return output as String
+        return String(output)
     }
 }
 

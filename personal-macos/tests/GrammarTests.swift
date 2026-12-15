@@ -26,6 +26,15 @@ struct GrammarTests {
         precondition(GrammarEdits.apply([match(0, 6, "Sydney")], to: "sydney", protectedWords: ["sydney"]) == "sydney")
         precondition(GrammarEdits.apply([match(0, 6, "Sydney")], to: "SYDNEY") == "SYDNEY")
         precondition(GrammarEdits.apply([match(1, 1, "")], to: "1,000") == "1,000")
-        print("15 portable grammar scenarios passed")
+        let combined = "e\u{301} привет"
+        precondition(GrammarEdits.apply([match(1, 0, ",")], to: combined) == combined)
+        let family = "👨‍👩‍👧‍👦 привет"
+        precondition(GrammarEdits.apply([match(2, 0, ",")], to: family) == family)
+        precondition(GrammarEdits.apply([match(0, 0, ",")], to: "hello") == ",hello")
+        precondition(GrammarEdits.apply([match(5, 0, ",")], to: "hello") == "hello,")
+        precondition(GrammarEdits.apply([match(0, 0, ",")], to: "") == ",")
+        let multi = "one two three"
+        precondition(GrammarEdits.apply([match(3, 0, ","), match(7, 0, ",")], to: multi) == "one, two, three")
+        print("21 portable grammar scenarios passed")
     }
 }

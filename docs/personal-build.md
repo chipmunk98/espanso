@@ -32,8 +32,7 @@ instructions). Clone the development branch into a new directory:
 ```sh
 git clone --branch personal-autocorrect https://github.com/chipmunk98/espanso.git espanso-personal
 cd espanso-personal
-bash scripts/test_personal.sh
-bash scripts/build_personal_macos.sh --dmg
+bash scripts/test_personal.sh && bash scripts/build_personal_macos.sh --dmg
 ```
 
 The script attempts a native-architecture development build of the original
@@ -117,19 +116,15 @@ language auto grammar is skipped when no language clearly dominates.
 
 ## Verification status
 
-- Exact repository blobs of the standalone C++ chord recognizer/tests compiled
-  and passed all 13 scenarios with GCC and with Clang on Linux (C++14,
-  -Wall -Wextra -Werror).
-- Exact repository blobs of Grammar.swift and GrammarTests.swift compiled with
-  Swift 6.2.1 in Swift 5 language mode on Linux; all 15 portable grammar
-  application/language detection scenarios passed. These are synthetic
-  suggestion tests, not a live LanguageTool accuracy test.
-- Rust unit tests are included but not yet run in the editing environment:
-  no Rust toolchain is installed.
-- Native Objective-C++/Swift AppKit compilation, original Espanso build,
-  DMG generation/signature verification, actual local LanguageTool server,
-  accessibility permissions, input-source selection, Edge/Teams compatibility,
-  undo and energy/performance profiling remain unverified on macOS.
+- First local Apple Silicon macOS build (user terminal log, 15 December 2026):
+  all 13 chord scenarios and 10 Rust tests passed. Release compilation,
+  ad-hoc signing/verification and development DMG creation completed.
+- The Swift grammar test crashed with a String index out of bounds on macOS.
+  The follow-up patch uses explicit UTF-16-to-Character boundary mapping instead
+  of Foundation String.Index conversion and adds six regression cases. The
+  patched tests and bundle must be rerun on the Mac; success is not yet verified.
+- Native input-source selection, live local LanguageTool requests, accessibility,
+  Edge/Teams compatibility, undo and performance remain unverified.
 - No GitHub Actions run, release, main-branch merge, automatic updates or
   installation has been performed. The optional local LLM remains deferred.
 - Keep all experimental features disabled by default until the native build
