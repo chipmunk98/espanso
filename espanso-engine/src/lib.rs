@@ -26,6 +26,7 @@ use self::{
     process::Processor,
 };
 
+pub mod autocorrect;
 pub mod dispatch;
 pub mod event;
 pub mod funnel;
