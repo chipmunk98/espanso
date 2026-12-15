@@ -1,6 +1,6 @@
 # Personal autocorrect fork — product and engineering plan
 
-Status: planning / baseline not yet built. Working branch: personal-autocorrect. Upstream: espanso/espanso. Keep the upstream dev branch intact and preserve GPL licensing and attribution. Product name is undecided.
+Status: integrated development code added / native build and verification pending. See [current build guide](personal-build.md). Working branch: personal-autocorrect. Upstream: espanso/espanso. Keep the upstream dev branch intact and preserve GPL licensing and attribution. Product name is undecided.
 
 ## Product requirements
 - macOS first; preserve all existing Espanso text expansion features and package compatibility. Keep new platform-specific code isolated.

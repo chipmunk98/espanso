@@ -1,4 +1,6 @@
-# Basic autocorrection — development status
+# Basic autocorrection — initial module snapshot
+
+The integrated text rules, grammar client and UI were added subsequently; see [current build guide](personal-build.md). The notes below describe the original isolated module.
 
 The first pure Rust correction module is implemented in espanso-engine/src/autocorrect.rs.
 It has no new dependencies and does not read keyboard events, write text, or run a service.

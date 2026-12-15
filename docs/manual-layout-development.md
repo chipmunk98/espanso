@@ -1,6 +1,6 @@
 # Experimental manual input-source switch (macOS)
 
-This is a development-only opt-in, not a released feature. The normal Espanso
+This is a development-only opt-in, not a released feature. The integrated companion now provides a persistent layout checkbox and source ID fields; see [current build guide](personal-build.md). Restart the worker after changing them. The environment variables below remain an explicit development override. The normal Espanso
 keyboard monitor and expansion engine are unchanged. The additional monitor
 is listen-only; it observes modifier flags and cancellation events, not typed
 characters, and never intercepts shortcuts. It calls TISSelectInputSource only
@@ -32,8 +32,7 @@ If the monitor cannot be created, standard Espanso still works.
   sleep/wake or permission loss. Check Edge, Teams and native apps.
 - Confirm normal text expansion is unaffected. Disable the feature by removing
   the variables and restarting the worker.
-- Native compilation and runtime tests are not yet completed. The permanent YAML
-  settings/UI and configurable modifier pair are deferred; do not enable by default.
+- Native compilation and runtime tests are not yet completed. The settings UI is implemented but unverified; arbitrary configurable modifier pairs are deferred. Do not enable by default.
 
 ## Portable chord test
 From the repository root:

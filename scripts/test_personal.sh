@@ -5,8 +5,6 @@ tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 c++ -std=c++14 -Wall -Wextra -Werror espanso-detect/src/mac/layout_chord_test.cpp -o "$tmp/chord"
 "$tmp/chord"
-rustc --edition=2021 --test espanso-engine/src/autocorrect.rs -o "$tmp/basic"
-"$tmp/basic"
 cat > "$tmp/text.rs" <<EOF
 #[path = "$PWD/espanso-engine/src/autocorrect.rs"]
 mod autocorrect;
