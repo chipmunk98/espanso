@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+struct GrammarMatch: Decodable {
+    struct Replacement: Decodable { let value: String }
+    let offset: Int
+    let length: Int
+    let replacements: [Replacement]
+}
+
+struct GrammarResponse: Decodable {
+    struct Warnings: Decodable { let incompleteResults: Bool? }
+    let warnings: Warnings?
+    let matches: [GrammarMatch]
+}
+
+enum GrammarEdits {
+    static func language(for text: String, preference: String) -> String? {
+        if preference == "en-AU" || preference == "ru" { return preference }
+        var en = 0, ru = 0, other = 0
+        for c in text.unicodeScalars {
+            switch c.value {
+            case 65...90, 97...122: en += 1
+            case 0x0410...0x044F, 0x0401, 0x0451: ru += 1
+            default:
+                if CharacterSet.letters.contains(c) { other += 1 }
+            }
+        }
+        let total = en + ru + other
+        guard total >= 5 else { return nil }
+        if en * 100 >= total * 85 { return "en-AU" }
+        if ru * 100 >= total * 85 { return "ru" }
+        return nil // mixed/unknown language: no grammar guess
+    }
+
+    private static func commaOnly(_ old: String, _ new: String) -> Bool {
+        guard old != new, old.contains(",") || new.contains(","),
+              !old.contains(where: { $0.isWhitespace && $0 != " " }),
+              !new.contains(where: { $0.isWhitespace && $0 != " " }) else { return false }
+        func normal(_ s: String) -> String {
+            s.replacingOccurrences(of: ",", with: "").split(separator: " ").joined(separator: " ")
+        }
+        return normal(old) == normal(new)
+    }
+
+    // LanguageTool offsets are interpreted as UTF-16; reject invalid ranges,
+    // ambiguous alternatives, overlapping edits and any change to words.
+    static func apply(_ matches: [GrammarMatch], to text: String) -> String {
+        guard matches.count <= 200 else { return text }
+        let original = text as NSString
+        var edits: [(NSRange, String)] = []
+        for m in matches {
+            guard m.offset >= 0, m.length >= 0,
+                  m.offset <= original.length, m.length <= original.length - m.offset,
+                  m.replacements.count == 1 else { continue }
+            let range = NSRange(location: m.offset, length: m.length)
+            guard Range(range, in: text) != nil else { continue }
+            let new = m.replacements[0].value
+            guard new.utf16.count <= 200, commaOnly(original.substring(with: range), new) else { continue }
+            edits.append((range, new))
+        }
+        guard edits.count <= 20 else { return text }
+        edits.sort { $0.0.location > $1.0.location }
+        var boundary = original.length + 1
+        let output = NSMutableString(string: text)
+        for (range, value) in edits {
+            // A shared starting offset or overlapping range is ambiguous.
+            guard range.location < boundary, range.location + range.length <= boundary else { return text }
+            output.replaceCharacters(in: range, with: value)
+            boundary = range.location
+        }
+        return output as String
+    }
+}
+
+final class NoRedirect: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
+final class LocalGrammar {
+    private let session: URLSession
+    init() {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 2
+        config.timeoutIntervalForResource = 4
+        config.httpShouldSetCookies = false
+        config.urlCache = nil
+        config.connectionProxyDictionary = [
+            "HTTPEnable": 0, "HTTPSEnable": 0, "SOCKSEnable": 0,
+            "ProxyAutoConfigEnable": 0, "ProxyAutoDiscoveryEnable": 0
+        ]
+        session = URLSession(configuration: config, delegate: NoRedirect(), delegateQueue: nil)
+    }
+    func check(_ text: String, preference: String, done: @escaping (String) -> Void) {
+        guard let language = GrammarEdits.language(for: text, preference: preference),
+              !text.contains("://"), !text.contains("@"), !text.contains("`"),
+              text.utf8.count <= 16_384 else { done(text); return }
+        // Hardcoded loopback, no external URL setting or redirects.
+        var request = URLRequest(url: URL(string: "http://127.0.0.1:8081/v2/check")!)
+        request.httpMethod = "POST"
+        request.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")
+        guard let encoded = text.addingPercentEncoding(withAllowedCharacters: allowed) else { done(text); return }
+        request.httpBody = Data("language=\(language)&text=\(encoded)".utf8)
+        session.dataTask(with: request) { data, response, error in
+            guard error == nil, let data = data, data.count <= 1_048_576,
+                  (response as? HTTPURLResponse)?.statusCode == 200,
+                  let decoded = try? JSONDecoder().decode(GrammarResponse.self, from: data),
+                  decoded.warnings?.incompleteResults != true else { done(text); return }
+            done(GrammarEdits.apply(decoded.matches, to: text))
+        }.resume()
+    }
+}
