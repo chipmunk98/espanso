@@ -18,6 +18,7 @@
  */
 
 #include "native.h"
+#include "manual_layout.h"
 #import <AppKit/AppKit.h>
 #import <Foundation/Foundation.h>
 #include <Carbon/Carbon.h>
@@ -56,6 +57,8 @@ void * detect_initialize(EventCallback callback, InitializeOptions options) {
     }
     
     free(hotkeys_clone);
+
+    espanso::manual_layout::install();
 
     // Setup key detection
 

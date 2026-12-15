@@ -67,6 +67,8 @@ fn cc_config() {
 fn cc_config() {
     println!("cargo:rerun-if-changed=src/mac/native.mm");
     println!("cargo:rerun-if-changed=src/mac/native.h");
+    println!("cargo:rerun-if-changed=src/mac/layout_chord.h");
+    println!("cargo:rerun-if-changed=src/mac/manual_layout.h");
     cc::Build::new()
         .cpp(true)
         .include("src/mac/native.h")
