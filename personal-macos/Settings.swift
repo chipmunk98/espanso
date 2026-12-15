@@ -53,7 +53,9 @@ struct Preferences: Codable {
 }
 
 enum SettingsEditor {
-    static let layout = UserDefaults(suiteName: "com.chipmunk98.espanso.personal")!
+    // The companion already uses com.chipmunk98.espanso.personal as its bundle ID.
+    // Standard defaults write to that domain, which the Espanso worker reads via CFPreferences.
+    static let layout = UserDefaults.standard
 
     private static func label(_ text: String) -> NSTextField {
         let l = NSTextField(labelWithString: text)
