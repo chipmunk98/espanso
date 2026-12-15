@@ -132,7 +132,8 @@ final class PersonalApp: NSObject, NSApplicationDelegate {
             return
         }
         guard preferences.automatic else { return }
-        guard let current = SafeDraft.capture(allowed: preferences.appIds) else {
+        let autoApps = preferences.appIds.filter { preferences.effective(for: $0).automatic }
+        guard let current = SafeDraft.capture(allowed: autoApps) else {
             if observation != nil || undoRecord != nil { invalidate() }
             return
         }
@@ -146,7 +147,9 @@ final class PersonalApp: NSObject, NSApplicationDelegate {
     private func start(_ draft: Draft, manual: Bool) {
         guard !busy, !paused, !editing, draft.caretAtEnd, !draft.text.isEmpty,
               !IsSecureEventInputEnabled() else { return }
-        let config = preferences
+        let config = preferences.effective(for: draft.appID)
+        guard manual || config.automatic else { return }
+        guard config.basic || config.grammar || !config.rules.isEmpty else { return }
         let generation = revision
         submitted = generation
         busy = true

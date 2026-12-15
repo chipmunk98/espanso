@@ -86,6 +86,22 @@ fn main() {
     }
 
     let args: Vec<String> = std::env::args().collect();
+    #[cfg(all(target_os = "macos", feature = "personal-autocorrect"))]
+    if args.len() == 1 && std::env::var("MAC_LAUNCH_CONTEXT").as_deref() == Ok("bundle") {
+        // The optional native UI is bundled next to the main application.
+        // A CLI invocation or daemon restart must not open it.
+        if let Ok(exe) = std::env::current_exe() {
+            if let Some(contents) = exe.parent().and_then(std::path::Path::parent) {
+                let helper = contents.join("Helpers/PersonalCorrector.app");
+                if helper.is_dir() {
+                    let _ = std::process::Command::new("/usr/bin/open")
+                        .arg("-g")
+                        .arg(helper)
+                        .status();
+                }
+            }
+        }
+    }
     let processed_args = preprocess_aliases(args);
 
     let mut clap_instance = App::new("espanso")

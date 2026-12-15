@@ -15,6 +15,17 @@ struct Preferences: Codable {
     var appIds: [String] = []
     var rules: [UserRule] = []
     var delay = 1.2
+    var appModes: [String: [String]]? = nil
+
+    func effective(for id: String) -> Preferences {
+        guard let modes = appModes?[id] else { return self }
+        var result = self
+        result.automatic = automatic && modes.contains("auto")
+        result.basic = basic && modes.contains("basic")
+        result.grammar = grammar && modes.contains("grammar")
+        if !modes.contains("rules") { result.rules = [] }
+        return result
+    }
 
     static var directory: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -65,6 +76,9 @@ enum SettingsEditor {
         let basic = checkbox("Capitalisation and English contractions", current.basic)
         let grammar = checkbox("Contextual commas via local LanguageTool (port 8081)", current.grammar)
         let apps = field(current.appIds.joined(separator: ", "), placeholder: "com.microsoft.edgemac, com.microsoft.teams2")
+        let profiles = field((current.appModes ?? [:]).sorted { $0.key < $1.key }
+            .map { $0.key + "=" + $0.value.joined(separator: ",") }.joined(separator: "; "),
+            placeholder: "com.microsoft.edgemac=basic,rules,auto")
         let language = NSPopUpButton()
         language.addItems(withTitles: ["auto", "en-AU", "ru"])
         language.selectItem(withTitle: current.language)
@@ -87,6 +101,7 @@ enum SettingsEditor {
         let stack = NSStackView(views: [
             auto, basic, grammar,
             label("Allowed application bundle IDs, separated by commas"), apps,
+            label("Optional profiles: app.id=basic,rules,grammar,auto; separate apps with ;"), profiles,
             label("Grammar language (auto skips mixed text)"), language,
             label("Idle delay in seconds"), delay,
             label("Rules: one trigger => Exact Replacement per line; !trigger is case-sensitive"), scroll,
@@ -95,8 +110,8 @@ enum SettingsEditor {
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 6
-        stack.frame = NSRect(x: 0, y: 0, width: 520, height: 480)
-        for view in [apps, en, ru] { view.widthAnchor.constraint(equalToConstant: 500).isActive = true }
+        stack.frame = NSRect(x: 0, y: 0, width: 520, height: 530)
+        for view in [apps, profiles, en, ru] { view.widthAnchor.constraint(equalToConstant: 500).isActive = true }
         scroll.widthAnchor.constraint(equalToConstant: 500).isActive = true
         let alert = NSAlert()
         alert.messageText = "Espanso Personal settings"
@@ -115,6 +130,20 @@ enum SettingsEditor {
         result.delay = Double(delay.titleOfSelectedItem ?? "") ?? 1.2
         result.appIds = apps.stringValue.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         guard result.appIds.count <= 50 else { error("At most 50 application IDs."); return nil }
+        var modes: [String: [String]] = [:]
+        let permitted = Set(["basic", "rules", "grammar", "auto"])
+        for entry in profiles.stringValue.split(separator: ";") {
+            let pair = entry.components(separatedBy: "=")
+            guard pair.count == 2 else { error("Invalid app profile."); return nil }
+            let id = pair[0].trimmingCharacters(in: .whitespaces)
+            let values = pair[1].split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+            guard result.appIds.contains(id), modes[id] == nil,
+                  values.allSatisfy({ permitted.contains($0) }) else {
+                error("A profile must name a unique allowed app and known features."); return nil
+            }
+            modes[id] = values
+        }
+        result.appModes = modes
         result.rules = []
         for line in rules.string.split(whereSeparator: \.isNewline) {
             let parts = line.components(separatedBy: "=>")

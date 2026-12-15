@@ -5,12 +5,13 @@ import Carbon
 
 struct Draft {
     let pid: pid_t
+    let appID: String
     let element: AXUIElement
     let text: String
     let range: CFRange
 
     func sameField(as other: Draft) -> Bool {
-        pid == other.pid && CFEqual(element, other.element)
+        pid == other.pid && appID == other.appID && CFEqual(element, other.element)
     }
     func sameState(as other: Draft) -> Bool {
         sameField(as: other) && text == other.text &&
@@ -33,7 +34,7 @@ enum SafeDraft {
         guard let value = attribute(element, kAXSelectedTextRangeAttribute),
               CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
         let ax = unsafeBitCast(value, to: AXValue.self)
-        var result = CFRange()
+        var result = CFRange(location: 0, length: 0)
         guard AXValueGetType(ax) == .cfRange, AXValueGetValue(ax, .cfRange, &result),
               result.location >= 0, result.length >= 0 else { return nil }
         return result
@@ -78,7 +79,7 @@ enum SafeDraft {
               range.length <= text.utf16.count - range.location,
               NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
               !IsSecureEventInputEnabled() else { return nil }
-        return Draft(pid: pid, element: element, text: text, range: range)
+        return Draft(pid: pid, appID: id, element: element, text: text, range: range)
     }
 
     // One contiguous minimal change, with boundaries on Swift Characters.

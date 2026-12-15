@@ -131,15 +131,36 @@ static CGEventRef observe(CGEventTapProxy, CGEventType type, CGEventRef event, v
   return event;  // listen-only: never suppress or modify keyboard events
 }
 
+static CFStringRef layout_preference(CFStringRef key) {
+  CFPropertyListRef value = CFPreferencesCopyAppValue(
+      key, CFSTR("com.chipmunk98.espanso.personal"));
+  if (!value) return nullptr;
+  if (CFGetTypeID(value) != CFStringGetTypeID()) {
+    CFRelease(value);
+    return nullptr;
+  }
+  return static_cast<CFStringRef>(value);
+}
+
 // Experimental opt-in, explicit input-source IDs, no automatic switching.
 static void install() {
   if (tap) return;
   const char* en = std::getenv("ESPANSO_MANUAL_LAYOUT_EN");
   const char* ru = std::getenv("ESPANSO_MANUAL_LAYOUT_RU");
-  if (!en || !*en || !ru || !*ru) return;
-  english = CFStringCreateWithCString(kCFAllocatorDefault, en, kCFStringEncodingUTF8);
-  russian = CFStringCreateWithCString(kCFAllocatorDefault, ru, kCFStringEncodingUTF8);
-  if (!english || !russian || CFEqual(english, russian)) {
+  if (en || ru) {
+    if (!en || !*en || !ru || !*ru) return;
+    english = CFStringCreateWithCString(kCFAllocatorDefault, en, kCFStringEncodingUTF8);
+    russian = CFStringCreateWithCString(kCFAllocatorDefault, ru, kCFStringEncodingUTF8);
+  } else {
+    const CFStringRef domain = CFSTR("com.chipmunk98.espanso.personal");
+    CFPreferencesAppSynchronize(domain);
+    Boolean valid = false;
+    if (!CFPreferencesGetAppBooleanValue(CFSTR("layoutEnabled"), domain, &valid) || !valid) return;
+    english = layout_preference(CFSTR("layoutEnglish"));
+    russian = layout_preference(CFSTR("layoutRussian"));
+  }
+  if (!english || !russian || CFStringGetLength(english) == 0 ||
+      CFStringGetLength(russian) == 0 || CFEqual(english, russian)) {
     if (english) CFRelease(english);
     if (russian) CFRelease(russian);
     english = russian = nullptr;
