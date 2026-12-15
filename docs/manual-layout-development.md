@@ -38,6 +38,8 @@ If the monitor cannot be created, standard Espanso still works.
 ## Portable chord test
 From the repository root:
 ```sh
-c++ -std=c++11 -Wall -Wextra -Werror espanso-detect/src/mac/layout_chord_test.cpp -o /tmp/espanso-layout-chord-test
+c++ -std=c++14 -Wall -Wextra -Werror espanso-detect/src/mac/layout_chord_test.cpp -o /tmp/espanso-layout-chord-test
 /tmp/espanso-layout-chord-test
 ```
+
+Verified in a Linux environment: the exact repository blobs for the standalone chord recognizer and tests were compiled with GCC and Clang using C++14, -Wall -Wextra -Werror. All 13 scenarios passed with both compilers. This does not verify the native macOS monitor or TIS calls.
