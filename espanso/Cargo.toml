@@ -1,5 +1,6 @@
 [package]
 name = "espanso"
+default-run = "espanso"
 version = "2.4.1"
 authors = ["Federico Terzi <federicoterzi96@gmail.com>"]
 license = "GPL-3.0"
@@ -9,7 +10,13 @@ homepage = "https://espanso.org/"
 repository = "https://github.com/espanso/espanso"
 edition = "2021"
 
+[[bin]]
+name = "personal-correct"
+path = "src/bin/personal-correct.rs"
+required-features = ["personal-autocorrect"]
+
 [features]
+personal-autocorrect = []
 default = ["modulo", "native-tls"]
 
 # These features control whether Espanso will use the native TLS functionality

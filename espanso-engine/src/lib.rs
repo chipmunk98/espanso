@@ -30,6 +30,7 @@ pub mod autocorrect;
 pub mod dispatch;
 pub mod event;
 pub mod funnel;
+pub mod personal_text;
 pub mod process;
 
 pub struct Engine<'a> {
